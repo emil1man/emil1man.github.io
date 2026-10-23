@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Репозитории emil1man</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#141218; --surface:#1D1B20; --surface-hi:#2B2930; --on:#E6E0E9; --on-var:#CAC4D0;
+  --outline:#49454F; --primary:#D0BCFF; --on-primary:#381E72; --sec:#4A4458; --on-sec:#E8DEF8; --err:#F2B8B5;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--on);font:400 16px/1.5 Roboto,system-ui,"Segoe UI",sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px 56px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:20px 0 12px}
+.bar{display:flex;align-items:center;gap:12px}
+h1{font:500 28px/36px Roboto,sans-serif;margin:0;flex:1}
+.icon-btn{width:48px;height:48px;border:0;border-radius:50%;background:transparent;color:var(--on-var);cursor:pointer;display:grid;place-items:center}
+.icon-btn:hover{background:rgba(230,224,233,.08)}
+.search{margin-top:12px;display:flex;align-items:center;gap:12px;background:var(--surface-hi);border-radius:28px;height:56px;padding:0 20px;color:var(--on-var)}
+.search input{flex:1;background:none;border:0;outline:0;color:var(--on);font:400 16px Roboto,sans-serif}
+.search input::placeholder{color:var(--on-var)}
+.search:focus-within{box-shadow:0 0 0 2px var(--primary)}
+.status{margin:12px 4px 0;font-size:14px;color:var(--on-var);min-height:21px}
+.status.error{color:var(--err)}
+section{margin-top:28px}
+h2{font:500 22px/28px Roboto,sans-serif;margin:0 0 4px}
+.sub{margin:0 0 16px;font-size:14px;color:var(--on-var)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.card{background:var(--surface-hi);border-radius:16px;padding:16px 16px 8px;display:flex;flex-direction:column}
+.card h3{font:500 18px/24px Roboto,sans-serif;margin:0;word-break:break-word}
+.card p{margin:8px 0 0;font-size:14px;color:var(--on-var);flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--outline);border-radius:8px;padding:2px 10px;font-size:12px;line-height:24px;color:var(--on-var)}
+.actions{display:flex;gap:8px;margin:12px -4px 0;justify-content:flex-end;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 20px;border-radius:20px;font:500 14px Roboto,sans-serif;text-decoration:none;color:var(--primary)}
+.btn:hover{background:rgba(208,188,255,.08)}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.filled:hover{background:#DCCBFF}
+.btn.tonal{background:var(--sec);color:var(--on-sec)}
+.btn.tonal:hover{background:#5A5468}
+a:focus-visible,button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.empty{color:var(--on-var);font-size:14px;padding:8px 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="bar">
+      <h1>Репозитории emil1man</h1>
+      <button class="icon-btn" id="refresh" title="Обновить список" aria-label="Обновить список">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+      </button>
+    </div>
+    <label class="search">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <input id="q" type="search" placeholder="Поиск по названию и описанию" autocomplete="off">
+    </label>
+    <div class="status" id="status" role="status"></div>
+  </header>
+
+  <section>
+    <h2>Открыть в браузере <span id="n1"></span></h2>
+    <p class="sub">Репозитории с включённым GitHub Pages</p>
+    <div class="grid" id="pages"></div>
+  </section>
+
+  <section>
+    <h2>Скачать и запускать <span id="n2"></span></h2>
+    <p class="sub">Остальные репозитории: исходники на GitHub</p>
+    <div class="grid" id="src"></div>
+  </section>
+</div>
+
+<script>
+const USER = 'emil1man';
+const TTL = 60 * 60 * 1000;           // кэш списка в браузере: 1 час
+const KEY = 'repos:' + USER;
+const $ = s => document.querySelector(s);
+let repos = [];
+
+function pagesUrl(r) {
+  if (r.homepage && /^https?:\/\//.test(r.homepage)) return r.homepage;
+  const root = (USER + '.github.io').toLowerCase();
+  return r.name.toLowerCase() === root
+    ? 'https://' + USER + '.github.io/'
+    : 'https://' + USER + '.github.io/' + encodeURIComponent(r.name) + '/';
+}
+
+function setStatus(text, isError) {
+  const el = $('#status');
+  el.textContent = text;
+  el.className = 'status' + (isError ? ' error' : '');
+}
+
+function pick(r) {
+  return {
+    name: r.name, description: r.description, language: r.language,
+    homepage: r.homepage, has_pages: r.has_pages, fork: r.fork,
+    archived: r.archived, pushed_at: r.pushed_at, html_url: r.html_url
+  };
+}
+
+function readCache() {
+  try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
+}
+
+async function fetchAll() {
+  let all = [];
+  for (let p = 1; p <= 5; p++) {
+    const res = await fetch('https://api.github.com/users/' + USER + '/repos?per_page=100&sort=pushed&page=' + p);
+    if (!res.ok) {
+      const err = new Error('HTTP ' + res.status);
+      err.status = res.status;
+      err.reset = res.headers.get('x-ratelimit-reset');
+      throw err;
+    }
+    const part = await res.json();
+    all = all.concat(part);
+    if (part.length < 100) break;
+  }
+  return all.map(pick);
+}
+
+async function load(force) {
+  const cached = readCache();
+  if (!force && cached && Date.now() - cached.t < TTL) {
+    repos = cached.d; render(cached.t); return;
+  }
+  setStatus('Загружаю список…');
+  try {
+    repos = await fetchAll();
+    const t = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify({ t, d: repos })); } catch (e) {}
+    render(t);
+  } catch (e) {
+    let msg = 'Не удалось загрузить список.';
+    if (e.status === 403 || e.status === 429) {
+      msg = 'Лимит запросов к GitHub исчерпан.';
+      if (e.reset) msg += ' Снова заработает около ' + new Date(e.reset * 1000).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) + '.';
+    } else if (e.status === 404) {
+      msg = 'Пользователь ' + USER + ' не найден.';
+    } else {
+      msg += ' Проверьте подключение к интернету.';
+    }
+    if (cached) {
+      repos = cached.d; render(cached.t);
+      setStatus(msg + ' Показан сохранённый список от ' + fmtTime(cached.t) + '.', true);
+    } else {
+      render(null);
+      setStatus(msg, true);
+    }
+  }
+}
+
+function fmtTime(t) {
+  return new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+function fmtDate(s) {
+  return new Date(s).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function card(r, isPage) {
+  const c = el('article', 'card');
+  c.appendChild(el('h3', null, r.name));
+  c.appendChild(el('p', null, r.description || 'Без описания'));
+  const chips = el('div', 'chips');
+  if (r.language) chips.appendChild(el('span', 'chip', r.language));
+  if (r.fork) chips.appendChild(el('span', 'chip', 'форк'));
+  if (r.archived) chips.appendChild(el('span', 'chip', 'архив'));
+  chips.appendChild(el('span', 'chip', 'обновлён ' + fmtDate(r.pushed_at)));
+  c.appendChild(chips);
+  const act = el('div', 'actions');
+  if (isPage) {
+    const open = el('a', 'btn filled', 'Открыть');
+    open.href = pagesUrl(r); open.target = '_blank'; open.rel = 'noopener';
+    const gh = el('a', 'btn', 'GitHub');
+    gh.href = r.html_url; gh.target = '_blank'; gh.rel = 'noopener';
+    act.append(gh, open);
+  } else {
+    const gh = el('a', 'btn tonal', 'Репозиторий');
+    gh.href = r.html_url; gh.target = '_blank'; gh.rel = 'noopener';
+    act.append(gh);
+  }
+  c.appendChild(act);
+  return c;
+}
+
+function fill(box, list, isPage, emptyText) {
+  box.replaceChildren();
+  if (!list.length) { box.appendChild(el('div', 'empty', emptyText)); return; }
+  list.forEach(r => box.appendChild(card(r, isPage)));
+}
+
+function render(t) {
+  const q = $('#q').value.trim().toLowerCase();
+  const list = repos.filter(r => !q || (r.name + ' ' + (r.description || '')).toLowerCase().includes(q));
+  const pages = list.filter(r => r.has_pages);
+  const src = list.filter(r => !r.has_pages);
+  fill($('#pages'), pages, true, q ? 'Ничего не найдено' : 'Нет репозиториев с GitHub Pages');
+  fill($('#src'), src, false, q ? 'Ничего не найдено' : 'Нет других репозиториев');
+  $('#n1').textContent = '(' + pages.length + ')';
+  $('#n2').textContent = '(' + src.length + ')';
+  if (t) setStatus('Всего: ' + repos.length + '. Список обновлён ' + fmtTime(t) + '.');
+}
+
+$('#q').addEventListener('input', () => render(null));
+$('#refresh').addEventListener('click', () => load(true));
+load(false);
+</script>
+</body>
+</html>
